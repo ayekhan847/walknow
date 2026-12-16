@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import {Container, Row , Col, Card, Button, Navbar, Nav, Form } from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
-import { auth } from './firebase';
+import { auth, db } from './firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { ProgressBar } from 'react-bootstrap';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import Auth from './Auth';
 import { Routes, Route, Link } from 'react-router-dom';
@@ -16,6 +18,12 @@ const [rainTolerance, setRainTolerance] = useState(20);
 const [walkDuration, setWalkDuration] = useState(30);
 const [user, setUser] = useState(null); //to store the current user
 const [authLoading, setAuthLoading] = useState(true); //to track if the authentication state is still loading
+const [dailyGoal, setDailyGoal] = useState(30);
+const [minutesWalked, setMinutesWalked] = useState(0);
+const [dataLoading, setDataLoading] = useState(false);
+const [saveMessage, setSaveMessage] = useState('');
+const [saving, setSaving] = useState(false);
+const todayDate = new Date().toLocaleDateString('en-CA');
   
 useEffect(() => { //calling the API to get the weather data when the component mounts
     fetch('https://api.open-meteo.com/v1/forecast?latitude=47.674&longitude=-122.1215&current=temperature_2m,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,precipitation&temperature_unit=fahrenheit&timezone=auto')
@@ -43,7 +51,123 @@ useEffect(() => { //calling the API to get the weather data when the component m
     return unsubscribe;
   }, []);
 
+  
+  useEffect(() => {
+    let cancelled = false;
+
+    setMinTemp(40);
+    setMaxTemp(75);
+    setRainTolerance(20);
+    setWalkDuration(30);
+    setDailyGoal(30);
+    setMinutesWalked(0);
+    setSaveMessage('');
+
+    if (!user) {
+      setDataLoading(false);
+      return;
+    }
+
+    setDataLoading(true);
+
+    async function loadUserData() {
+      try {
+
+        //matches it to the user id in the firestore database to get the saved preferences and progress
+        const userRef = doc(db, 'users', user.uid);
+        const snapshot = await getDoc(userRef);
+
+        if (cancelled) return;
+
+        //updates the react state
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+
+          setMinTemp(data.minTemp ?? 40);
+          setMaxTemp(data.maxTemp ?? 75);
+          setRainTolerance(data.rainTolerance ?? 20);
+          setWalkDuration(data.walkDuration ?? 30);
+          setDailyGoal(data.dailyGoal ?? 30);
+
+          //walking progress from today
+          setMinutesWalked(
+            data.goalDate === todayDate
+              ? data.minutesWalked ?? 0
+              : 0
+          );
+        }
+
+      } catch (error) {
+        if (!cancelled) {
+          setSaveMessage('Unable to load saved data.');
+          console.error(error);
+        }
+      } finally {
+        if (!cancelled) {
+          setDataLoading(false);
+        }
+      }
+    }
+
+    loadUserData();
+
+    return () => {
+      cancelled = true;
+    };
+
+  }, [user, todayDate]);
       
+
+  async function saveUserData(updatedMinutes = minutesWalked) {
+
+    if (!user) {
+      setSaveMessage('Please log in to save your progress.');
+      return;
+    }
+
+    //user prefernces
+    if (minTemp > maxTemp) {
+      setSaveMessage('Please enter a valid temperature range.');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+
+      //data using firebase id
+      await setDoc(doc(db, 'users', user.uid), {
+        minTemp: minTemp,
+        maxTemp: maxTemp,
+        rainTolerance: rainTolerance,
+        walkDuration: walkDuration,
+        dailyGoal: dailyGoal,
+        minutesWalked: updatedMinutes,
+        goalDate: todayDate
+      }, { merge: true });
+
+      setSaveMessage('Your data has been saved!');
+
+    } catch (error) {
+      setSaveMessage('Unable to save your data. Please try again.');
+      console.error(error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Adds a completed walk to the user's daily progress
+  async function logWalk() {
+    const updatedMinutes = minutesWalked + walkDuration;
+
+    setMinutesWalked(updatedMinutes);
+
+    // Saves progress permanently if the user is logged in
+    if (user) {
+      await saveUserData(updatedMinutes);
+    }
+  }
+
     async function handleLogout() {
       try {
         await signOut(auth);
@@ -204,15 +328,39 @@ function formatWalkingTime(time) {
           </Col>
 
           <Col md={5}>
-            <Card className="goal-card">
-              <Card.Body>
-                <h4>Daily walking goal</h4>
-                <h2>0 / 30 min</h2>
-                <div className="goal-track"></div>
-                <p>Start your day with a walk!</p>
-              </Card.Body>
-            </Card>
-          </Col>
+            
+          <Card className="goal-card">
+            <Card.Body>
+              <h4>Daily walking goal</h4>
+              <h2>{minutesWalked} / {dailyGoal} min</h2>
+              <ProgressBar
+                variant="success"
+                now={Math.min((minutesWalked / dailyGoal) * 100, 100)}
+                className="mb-3"
+              />
+
+              <p>
+                {minutesWalked >= dailyGoal
+                  ? 'Congratulations! You reached your daily goal!'
+                  : 'Keep moving towards your daily goal!'}
+              </p>
+              <Button
+                variant="success"
+                onClick={logWalk}
+                disabled={authLoading || dataLoading || saving}
+              >
+                Log {walkDuration} min walk
+              </Button>
+
+              <p className="mt-2">
+                <Link to="/preferences">Edit daily goal</Link>
+              </p>
+
+              {saveMessage && <small>{saveMessage}</small>}
+
+            </Card.Body>
+          </Card>
+        </Col>
         </Row>
 
         <h3 className="section-heading">
@@ -254,7 +402,7 @@ function formatWalkingTime(time) {
           <h3>Make it YOUR walk!</h3>
           <p>Customize your ideal walking conditions.</p>
 
-          <Form>
+          <Form onSubmit={e => e.preventDefault()}>
             <Form.Group className="mb-3"> 
               <Form.Label>Minimum temperature (°F)</Form.Label>
               <Form.Control
@@ -299,6 +447,38 @@ function formatWalkingTime(time) {
                 <option value={90}>90 minutes</option>
               </Form.Select>
             </Form.Group>
+  
+            <Form.Group className="mb-3">
+              <Form.Label>Daily walking goal</Form.Label>
+              <Form.Select
+                value={dailyGoal}
+                onChange={e => setDailyGoal(Number(e.target.value))}
+              >
+                <option value={15}>15 minutes</option>
+                <option value={30}>30 minutes</option>
+                <option value={45}>45 minutes</option>
+                <option value={60}>60 minutes</option>
+                <option value={90}>90 minutes</option>
+              </Form.Select>
+            </Form.Group>
+
+            <Button
+              variant="success"
+              type="button"
+              disabled={authLoading || dataLoading || saving}
+              onClick={() => saveUserData()}
+            >
+              {saving ? 'Saving...' : 'Save preferences'}
+            </Button>
+
+            {!user && (
+              <p className="mt-2">
+                <Link to="/account">Log in</Link> to save your preferences permanently.
+              </p>
+            )}
+
+            {saveMessage && <p className="mt-3">{saveMessage}</p>}
+            
           </Form>
         </section>
           } />

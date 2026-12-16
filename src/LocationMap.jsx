@@ -10,12 +10,14 @@ function LocationMap() {
         <p>Find places to walk around Redmond, WA.</p>
 
         <iframe
-          title="Map of Redmond"
-          src="https://www.openstreetmap.org/export/embed.html?bbox=-122.16%2C47.64%2C-122.08%2C47.71&layer=mapnik"
-          width="100%"
-          height="300"
-          style={{ border: 0 }}
-          loading="lazy"
+        title="Map of Redmond"
+        src="https://www.openstreetmap.org/export/embed.html?bbox=-122.16%2C47.64%2C-122.08%2C47.71&layer=mapnik"
+        style={{
+            display: 'block',
+            width: '100%',
+            height: '300px',
+            border: 'none'
+        }}
         />
 
         <Button

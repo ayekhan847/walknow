@@ -5,6 +5,7 @@ import './App.css';
 import { auth } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import Auth from './Auth';
+import { Routes, Route, Link } from 'react-router-dom';
 
 function App() {
 const [weather, setWeather] = useState(null); //to store data from the API
@@ -122,26 +123,50 @@ function formatWalkingTime(time) {
 
   return (
     <div className="walknow">
+      {/* Navigation between the different pages */}
       <Navbar className="navigation">
         <Container>
-          <Navbar.Brand>WalkNow</Navbar.Brand>
-          <Nav>
-          <Nav.Link href="#home">Home</Nav.Link>
-          <Nav.Link href="#preferences">Preferences</Nav.Link>
+          <Navbar.Brand as={Link} to="/">
+            WalkNow
+          </Navbar.Brand>
 
-          {/* Displays logout only when a user is logged in */}
-          {user ? (
-            <Button variant="outline-success" onClick={handleLogout}>
-              Log out
-            </Button>
-          ) : (
-            <Nav.Link href="#account">Log in</Nav.Link>
-          )}
-        </Nav>
+          <Nav>
+            <Nav.Link as={Link} to="/">
+              Home
+            </Nav.Link>
+
+            <Nav.Link as={Link} to="/preferences">
+              Preferences
+            </Nav.Link>
+
+            {/* Show account and logout options for logged-in users */}
+            {user ? (
+              <>
+                <Nav.Link as={Link} to="/account">
+                  Account
+                </Nav.Link>
+
+                <Button
+                  variant="outline-success"
+                  onClick={handleLogout}
+                >
+                  Log out
+                </Button>
+              </>
+            ) : (
+              <Nav.Link as={Link} to="/account">
+                Log in
+              </Nav.Link>
+            )}
+          </Nav>
         </Container>
       </Navbar>
 
-<Container className="main-content" id="home">
+<Container className="main-content">
+
+  <Routes>
+    <Route path="/" element={
+      <>
         <p className="intro">Ready to never miss another walk!</p>
         <h1>Rain or shine, we've got you covered.</h1>
         <p className="subtitle">
@@ -222,7 +247,9 @@ function formatWalkingTime(time) {
           ))
         )}
 
-        
+           </>
+          } />
+          <Route path="/preferences" element={
         <section id="preferences" className="preferences-section">
           <h3>Make it YOUR walk!</h3>
           <p>Customize your ideal walking conditions.</p>
@@ -274,7 +301,8 @@ function formatWalkingTime(time) {
             </Form.Group>
           </Form>
         </section>
-      
+          } />
+          <Route path="/account" element={
         <section id="account" className="account-section mt-4">
 
           {authLoading ? (
@@ -291,6 +319,8 @@ function formatWalkingTime(time) {
           )}
 
         </section>
+          } />
+          </Routes>
       </Container>
     </div>
   );

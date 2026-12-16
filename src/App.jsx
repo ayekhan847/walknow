@@ -1,122 +1,119 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState, useEffect } from 'react';
+import {Container, Row , Col, Card, Button, Navbar, Nav, Form } from 'react-bootstrap';
+import 'bootstrap/dist/css/bootstrap.min.css';
+import './App.css';
 
 function App() {
-  const [count, setCount] = useState(0)
-
+const [weather, setWeather] = useState(null);
+const [error, setError] = useState('');
+  useEffect(() => {
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=47.674&longitude=-122.1215&current=temperature_2m,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,precipitation&temperature_unit=fahrenheit&timezone=auto')
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Could not load weather');
+        }
+        return response.json();
+      })
+      .then(data => {
+        setWeather(data);
+        console.log(data);
+      })
+      .catch(error => {
+        setError(error.message);
+      });
+  }, []);
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="walknow">
+      <Navbar className="navigation">
+        <Container>
+          <Navbar.Brand>WalkNow</Navbar.Brand>
+          <Nav>
+            <Nav.Link href="#home">Home</Nav.Link>
+            <Nav.Link href="#preferences">Preferences</Nav.Link>
+          </Nav>
+        </Container>
+      </Navbar>
 
-      <div className="ticks"></div>
+<Container className="main-content" id="home">
+        <p className="intro">Ready to never miss another walk!</p>
+        <h1>Rain or shine, we've got you covered.</h1>
+        <p className="subtitle">
+          Find the perfect time to take a walk today.
+        </p>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        <Row className="g-4">
+          <Col md={7}>
+            <Card className="weather-card">
+              <Card.Body>
+                <p>Today's weather in Redmond, WA</p>
+                        {error ? (
+          <p>{error}</p>
+        ) : weather ? (
+          <>
+            <h1 className="temperature">
+              {Math.round(weather.current.temperature_2m)}°F
+            </h1>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+            <p>
+              Precipitation: {weather.current.precipitation} mm
+            </p>
+
+            <p>
+              Wind speed: {weather.current.wind_speed_10m} km/h
+            </p>
+
+            <small>Live weather from Open-Meteo</small>
+          </>
+        ) : (
+          <p>Loading weather...</p>
+        )}
+              </Card.Body>
+            </Card>
+          </Col>
+
+          <Col md={5}>
+            <Card className="goal-card">
+              <Card.Body>
+                <h4>Daily walking goal</h4>
+                <h2>0 / 30 min</h2>
+                <div className="goal-track"></div>
+                <p>Start your day with a walk!</p>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
+
+        <h3 className="section-heading">
+          Your walking windows
+        </h3>
+        <p>Suggested times to enjoy the outdoors.</p>
+
+        <Card className="window-card">
+          <Card.Body>
+            <h5>10:30 AM - 12:30 AM</h5>
+            <p>48°F · No rain</p>
+            <span className="good-weather">Great time to walk</span>
+          </Card.Body>
+        </Card>
+
+        <Card className="window-card">
+          <Card.Body>
+            <h5>2:00 PM - 3:00 PM</h5>
+            <p>51°F · Light rain</p>
+          </Card.Body>
+        </Card>
+
+        <small>Example walking windows — live forecast coming soon.</small>
+        <section id="preferences" className="preferences-section">
+          <h3>Make it your walk.</h3>
+          <p>Customize your ideal walking conditions.</p>
+          <Button variant="success">
+            Set walking preferences
+          </Button>
+        </section>
+      </Container>
+    </div>
+  );
 }
 
-export default App
+export default App;

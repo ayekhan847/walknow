@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
-import {Container, Row , Col, Card, Button, Navbar, Nav, Form } from 'react-bootstrap';
+import {Container, Card} from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
 import { auth, db } from './firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { ProgressBar } from 'react-bootstrap';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import Auth from './Auth';
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
+import NavigationBar from './NavigationBar';
+import Preferences from './Preferences';
+import Home from './Home';
 
 function App() {
 const [weather, setWeather] = useState(null); //to store data from the API
@@ -20,6 +22,7 @@ const [user, setUser] = useState(null); //to store the current user
 const [authLoading, setAuthLoading] = useState(true); //to track if the authentication state is still loading
 const [dailyGoal, setDailyGoal] = useState(30);
 const [minutesWalked, setMinutesWalked] = useState(0);
+const [lastWalk, setLastWalk] = useState(0);
 const [dataLoading, setDataLoading] = useState(false);
 const [saveMessage, setSaveMessage] = useState('');
 const [saving, setSaving] = useState(false);
@@ -61,6 +64,7 @@ useEffect(() => { //calling the API to get the weather data when the component m
     setWalkDuration(30);
     setDailyGoal(30);
     setMinutesWalked(0);
+    setLastWalk(0);
     setSaveMessage('');
 
     if (!user) {
@@ -159,7 +163,7 @@ useEffect(() => { //calling the API to get the weather data when the component m
   // Adds a completed walk to the user's daily progress
   async function logWalk() {
     const updatedMinutes = minutesWalked + walkDuration;
-
+    setLastWalk(walkDuration);
     setMinutesWalked(updatedMinutes);
 
     // Saves progress permanently if the user is logged in
@@ -168,6 +172,18 @@ useEffect(() => { //calling the API to get the weather data when the component m
     }
   }
 
+    async function undoWalk() {
+    if (lastWalk === 0) return;
+
+    const updatedMinutes = Math.max(0, minutesWalked - lastWalk);
+
+    setMinutesWalked(updatedMinutes);
+    setLastWalk(0);
+
+    if (user) {
+      await saveUserData(updatedMinutes);
+    }
+  }
     async function handleLogout() {
       try {
         await signOut(auth);
@@ -247,241 +263,58 @@ function formatWalkingTime(time) {
 
   return (
     <div className="walknow">
-      {/* Navigation between the different pages */}
-      <Navbar className="navigation">
-        <Container>
-          <Navbar.Brand as={Link} to="/">
-            WalkNow
-          </Navbar.Brand>
 
-          <Nav>
-            <Nav.Link as={Link} to="/">
-              Home
-            </Nav.Link>
-
-            <Nav.Link as={Link} to="/preferences">
-              Preferences
-            </Nav.Link>
-
-            {/* Show account and logout options for logged-in users */}
-            {user ? (
-              <>
-                <Nav.Link as={Link} to="/account">
-                  Account
-                </Nav.Link>
-
-                <Button
-                  variant="outline-success"
-                  onClick={handleLogout}
-                >
-                  Log out
-                </Button>
-              </>
-            ) : (
-              <Nav.Link as={Link} to="/account">
-                Log in
-              </Nav.Link>
-            )}
-          </Nav>
-        </Container>
-      </Navbar>
+<NavigationBar
+  user={user}
+  handleLogout={handleLogout}
+/>
 
 <Container className="main-content">
 
   <Routes>
+    
     <Route path="/" element={
-      <>
-        <p className="intro">Ready to never miss another walk!</p>
-        <h1>Rain or shine, we've got you covered.</h1>
-        <p className="subtitle">
-          Find the perfect time to take a walk today.
-        </p>
+      <Home
+        weather={weather}
+        error={error}
+        minutesWalked={minutesWalked}
+        dailyGoal={dailyGoal}
+        walkDuration={walkDuration}
+        logWalk={logWalk}
+        undoWalk={undoWalk}
+        lastWalk={lastWalk}
+        authLoading={authLoading}
+        dataLoading={dataLoading}
+        saving={saving}
+        saveMessage={saveMessage}
+        minTemp={minTemp}
+        maxTemp={maxTemp}
+        walkingWindows={walkingWindows}
+        formatWalkingTime={formatWalkingTime}
+      />
+    } />
 
-        <Row className="g-4">
-          <Col md={7}>
-            <Card className="weather-card">
-              <Card.Body>
-                <p>Today's weather in Redmond, WA</p>
-                        {error ? (
-          <p>{error}</p>
-        ) : weather ? (
-          <>
-            <h1 className="temperature">
-              {Math.round(weather.current.temperature_2m)}°F
-            </h1>
+        <Route path="/preferences" element={
+          <Preferences
+            minTemp={minTemp}
+            setMinTemp={setMinTemp}
+            maxTemp={maxTemp}
+            setMaxTemp={setMaxTemp}
+            rainTolerance={rainTolerance}
+            setRainTolerance={setRainTolerance}
+            walkDuration={walkDuration}
+            setWalkDuration={setWalkDuration}
+            dailyGoal={dailyGoal}
+            setDailyGoal={setDailyGoal}
+            authLoading={authLoading}
+            dataLoading={dataLoading}
+            saving={saving}
+            saveUserData={saveUserData}
+            user={user}
+            saveMessage={saveMessage}
+          />
+        } />
 
-            <p>
-              Precipitation: {weather.current.precipitation} mm
-            </p>
-
-            <p>
-              Wind speed: {weather.current.wind_speed_10m} km/h
-            </p>
-
-            <small>Live weather from Open-Meteo</small>
-          </>
-        ) : (
-          <p>Loading weather...</p>
-        )}
-              </Card.Body>
-            </Card>
-          </Col>
-
-          <Col md={5}>
-            
-          <Card className="goal-card">
-            <Card.Body>
-              <h4>Daily walking goal</h4>
-              <h2>{minutesWalked} / {dailyGoal} min</h2>
-              <ProgressBar
-                variant="success"
-                now={Math.min((minutesWalked / dailyGoal) * 100, 100)}
-                className="mb-3"
-              />
-
-              <p>
-                {minutesWalked >= dailyGoal
-                  ? 'Congratulations! You reached your daily goal!'
-                  : 'Keep moving towards your daily goal!'}
-              </p>
-              <Button
-                variant="success"
-                onClick={logWalk}
-                disabled={authLoading || dataLoading || saving}
-              >
-                Log {walkDuration} min walk
-              </Button>
-
-              <p className="mt-2">
-                <Link to="/preferences">Edit daily goal</Link>
-              </p>
-
-              {saveMessage && <small>{saveMessage}</small>}
-
-            </Card.Body>
-          </Card>
-        </Col>
-        </Row>
-
-        <h3 className="section-heading">
-          Your walking windows
-        </h3>
-        <p>Suggested times to enjoy the outdoors.</p>
-        
-        {minTemp > maxTemp ? (
-          <p>Minimum temperature must be below or equal to maximum temperature.</p>
-        ) : error ? (
-          <p>Unable to load recommendations.</p>
-        ) : !weather ? (
-          <p>Loading walking recommendations...</p>
-        ) : walkingWindows.length === 0 ? (
-          <p>
-            No suitable walking times found today.
-            Try adjusting your preferences.
-          </p>
-        ) : (
-          walkingWindows.map(window => (
-            <Card className="window-card mb-3" key={window.time}>
-              <Card.Body>
-                <h5>{formatWalkingTime(window.time)}</h5>
-                <p>
-                  {Math.round(window.temperature)}°F · {window.rain}% chance of rain
-                </p>
-                <span className="good-weather">
-                  Matches your preferences
-                </span>
-              </Card.Body>
-            </Card>
-          ))
-        )}
-
-           </>
-          } />
-          <Route path="/preferences" element={
-        <section id="preferences" className="preferences-section">
-          <h3>Make it YOUR walk!</h3>
-          <p>Customize your ideal walking conditions.</p>
-
-          <Form onSubmit={e => e.preventDefault()}>
-            <Form.Group className="mb-3"> 
-              <Form.Label>Minimum temperature (°F)</Form.Label>
-              <Form.Control
-                type="number"
-                value={minTemp}
-                onChange={e => setMinTemp(Number(e.target.value))}
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Maximum temperature (°F)</Form.Label>
-              <Form.Control
-                type="number"
-                value={maxTemp}
-                onChange={e => setMaxTemp(Number(e.target.value))}
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Chance of rain</Form.Label>
-              <Form.Select
-                value={rainTolerance}
-                onChange={e => setRainTolerance(Number(e.target.value))}
-              >
-                <option value={0}>No chance of rain</option>
-                <option value={20}>Up to 20%</option>
-                <option value={50}>Up to 50%</option>
-                <option value={100}>Any chance of rain</option>
-              </Form.Select>
-            </Form.Group>
-
-            <Form.Group className="mb-3">
-              <Form.Label>Walking duration</Form.Label>
-              <Form.Select
-                value={walkDuration}
-                onChange={e => setWalkDuration(Number(e.target.value))}
-              >
-                <option value={15}>15 minutes</option>
-                <option value={30}>30 minutes</option>
-                <option value={45}>45 minutes</option>
-                <option value={60}>60 minutes</option>
-                <option value={90}>90 minutes</option>
-              </Form.Select>
-            </Form.Group>
-  
-            <Form.Group className="mb-3">
-              <Form.Label>Daily walking goal</Form.Label>
-              <Form.Select
-                value={dailyGoal}
-                onChange={e => setDailyGoal(Number(e.target.value))}
-              >
-                <option value={15}>15 minutes</option>
-                <option value={30}>30 minutes</option>
-                <option value={45}>45 minutes</option>
-                <option value={60}>60 minutes</option>
-                <option value={90}>90 minutes</option>
-              </Form.Select>
-            </Form.Group>
-
-            <Button
-              variant="success"
-              type="button"
-              disabled={authLoading || dataLoading || saving}
-              onClick={() => saveUserData()}
-            >
-              {saving ? 'Saving...' : 'Save preferences'}
-            </Button>
-
-            {!user && (
-              <p className="mt-2">
-                <Link to="/account">Log in</Link> to save your preferences permanently.
-              </p>
-            )}
-
-            {saveMessage && <p className="mt-3">{saveMessage}</p>}
-            
-          </Form>
-        </section>
-          } />
           <Route path="/account" element={
         <section id="account" className="account-section mt-4">
 

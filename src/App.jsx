@@ -26,6 +26,75 @@ const [walkDuration, setWalkDuration] = useState(30);
         setError(error.message);
       });
   }, []);
+    // gets the walking times from preferences
+    function getWalkingWindows() {
+      if (!weather) {
+        return [];
+      }
+      const windows = [];
+      const hourly = weather.hourly;
+      // calls the api for current time and date to compare with the forecast
+      const currentTime = weather.current.time;
+      const today = currentTime.split('T')[0];
+      const hoursNeeded = Math.ceil(walkDuration / 60);
+
+      //loops through the hourly forecast to find suitable walking times based on user preferences
+      for (let i = 0; i < hourly.time.length - hoursNeeded; i++) {
+
+        const time = hourly.time[i];
+
+        if (time < currentTime || !time.startsWith(today)) {
+          continue;
+        }
+
+        let suitable = true;
+
+        //checks the hourly forecast for the next hoursNeeded hours to see if they meet the user preferences
+        for (let j = 0; j < hoursNeeded; j++) {
+
+          const temp = hourly.temperature_2m[i + j];
+          const rain = hourly.precipitation_probability[i + j];
+
+          //checks against the user preferences for temperature and rain tolerance
+          if (
+            temp < minTemp ||
+            temp > maxTemp ||
+            rain > rainTolerance
+          ) {
+            suitable = false;
+            break;
+          }
+        }
+        //if the time window is suitable, it adds it to the windows array
+        if (suitable) {
+          windows.push({
+            time: time,
+            temperature: hourly.temperature_2m[i],
+            rain: hourly.precipitation_probability[i]
+          });
+        }
+      }
+
+      //gives 5 windows
+      return windows.slice(0, 5);
+    }
+
+    //recalculates the walking windows whenever the weather or user preferences change
+    const walkingWindows = getWalkingWindows();
+
+// Converts forecast times into readable walking time ranges
+function formatWalkingTime(time) {
+
+    const start = new Date(time);
+    const end = new Date(start.getTime() + walkDuration * 60000);
+    const options = {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    };
+    return `${start.toLocaleTimeString('en-US', options)} - ${end.toLocaleTimeString('en-US', options)}`;
+  }
+
   return (
     <div className="walknow">
       <Navbar className="navigation">
@@ -91,23 +160,34 @@ const [walkDuration, setWalkDuration] = useState(30);
           Your walking windows
         </h3>
         <p>Suggested times to enjoy the outdoors.</p>
+        
+        {minTemp > maxTemp ? (
+          <p>Minimum temperature must be below or equal to maximum temperature.</p>
+        ) : error ? (
+          <p>Unable to load recommendations.</p>
+        ) : !weather ? (
+          <p>Loading walking recommendations...</p>
+        ) : walkingWindows.length === 0 ? (
+          <p>
+            No suitable walking times found today.
+            Try adjusting your preferences.
+          </p>
+        ) : (
+          walkingWindows.map(window => (
+            <Card className="window-card mb-3" key={window.time}>
+              <Card.Body>
+                <h5>{formatWalkingTime(window.time)}</h5>
+                <p>
+                  {Math.round(window.temperature)}°F · {window.rain}% chance of rain
+                </p>
+                <span className="good-weather">
+                  Matches your preferences
+                </span>
+              </Card.Body>
+            </Card>
+          ))
+        )}
 
-        <Card className="window-card">
-          <Card.Body>
-            <h5>10:30 AM - 12:30 AM</h5>
-            <p>48°F · No rain</p>
-            <span className="good-weather">Great time to walk</span>
-          </Card.Body>
-        </Card>
-
-        <Card className="window-card">
-          <Card.Body>
-            <h5>2:00 PM - 3:00 PM</h5>
-            <p>51°F · Light rain</p>
-          </Card.Body>
-        </Card>
-
-        <small>Example walking windows — live forecast coming soon.</small>
         
         <section id="preferences" className="preferences-section">
           <h3>Make it YOUR walk!</h3>

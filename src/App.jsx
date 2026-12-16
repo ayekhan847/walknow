@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import {Container, Row , Col, Card, Button, Navbar, Nav, Form } from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
+import { auth } from './firebase';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import Auth from './Auth';
 
 function App() {
 const [weather, setWeather] = useState(null); //to store data from the API
@@ -10,7 +13,10 @@ const [minTemp, setMinTemp] = useState(40); //the default walking preferences
 const [maxTemp, setMaxTemp] = useState(75);
 const [rainTolerance, setRainTolerance] = useState(20);
 const [walkDuration, setWalkDuration] = useState(30);
-  useEffect(() => { //calling the API to get the weather data when the component mounts
+const [user, setUser] = useState(null); //to store the current user
+const [authLoading, setAuthLoading] = useState(true); //to track if the authentication state is still loading
+  
+useEffect(() => { //calling the API to get the weather data when the component mounts
     fetch('https://api.open-meteo.com/v1/forecast?latitude=47.674&longitude=-122.1215&current=temperature_2m,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,precipitation&temperature_unit=fahrenheit&timezone=auto')
       .then(response => {
         if (!response.ok) {
@@ -26,6 +32,25 @@ const [walkDuration, setWalkDuration] = useState(30);
         setError(error.message);
       });
   }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, currentUser => {
+      setUser(currentUser);
+      setAuthLoading(false);
+    });
+
+    return unsubscribe;
+  }, []);
+
+      
+    async function handleLogout() {
+      try {
+        await signOut(auth);
+      } catch (error) {
+        console.error('Logout failed:', error);
+      }
+    }
+
     // gets the walking times from preferences
     function getWalkingWindows() {
       if (!weather) {
@@ -101,9 +126,18 @@ function formatWalkingTime(time) {
         <Container>
           <Navbar.Brand>WalkNow</Navbar.Brand>
           <Nav>
-            <Nav.Link href="#home">Home</Nav.Link>
-            <Nav.Link href="#preferences">Preferences</Nav.Link>
-          </Nav>
+          <Nav.Link href="#home">Home</Nav.Link>
+          <Nav.Link href="#preferences">Preferences</Nav.Link>
+
+          {/* Displays logout only when a user is logged in */}
+          {user ? (
+            <Button variant="outline-success" onClick={handleLogout}>
+              Log out
+            </Button>
+          ) : (
+            <Nav.Link href="#account">Log in</Nav.Link>
+          )}
+        </Nav>
         </Container>
       </Navbar>
 
@@ -239,6 +273,23 @@ function formatWalkingTime(time) {
               </Form.Select>
             </Form.Group>
           </Form>
+        </section>
+      
+        <section id="account" className="account-section mt-4">
+
+          {authLoading ? (
+            <p>Checking login status...</p>
+          ) : user ? (
+            <Card>
+              <Card.Body>
+                <h4>Your account</h4>
+                <p>Logged in as {user.email}</p>
+              </Card.Body>
+            </Card>
+          ) : (
+            <Auth />
+          )}
+
         </section>
       </Container>
     </div>

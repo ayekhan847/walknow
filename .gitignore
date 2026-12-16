@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+#for the api keys
+.env
+.env.local
+.env.*.local
